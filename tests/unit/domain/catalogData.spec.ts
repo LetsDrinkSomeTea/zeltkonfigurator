@@ -109,7 +109,7 @@ describe('Materialliste bearbeiten (applyFileOp)', () => {
 
 describe('roofNames', () => {
   it('nummeriert nur mehrfach vorkommende Dächer', async () => {
-    const { roofNames } = await import('../../../src/domain/view/roofNames')
+    const { roofNames } = await import('../../../src/domain/roof')
     expect(roofNames([{ name: 'Jurte' }])).toEqual([''])
     expect(roofNames([{ name: 'Jurte' }, { name: 'Jurte' }, { name: 'Jurte' }])).toEqual([
       'Jurte 1',
