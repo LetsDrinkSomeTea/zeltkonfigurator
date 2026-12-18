@@ -57,7 +57,7 @@
 <script setup lang="ts">
 import { computed, ref, useId } from 'vue'
 import { useGettext } from 'vue3-gettext'
-import type { Article, CategoryDef } from '../domain/types'
+import { WALL_CATEGORY, type Article, type CategoryDef } from '../domain/types'
 
 export interface ArticleInput {
   name: string
@@ -86,7 +86,7 @@ const { $gettext } = useGettext()
 const NEW = '__neu__'
 const uid = `zk-article-${useId()}`
 // Seitenwand ist dem fest eingebauten Wandmaterial vorbehalten.
-const choosable = computed(() => props.categories.filter((c) => c.id !== 'wand'))
+const choosable = computed(() => props.categories.filter((c) => c.id !== WALL_CATEGORY))
 const categoryOptions = computed<CategoryOption[]>(() => [
   ...choosable.value,
   { id: NEW, name: $gettext('Neue Kategorie …') }

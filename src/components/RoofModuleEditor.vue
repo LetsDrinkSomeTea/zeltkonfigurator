@@ -79,6 +79,7 @@ import { computed, reactive, ref, useId } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { uniqueId } from '../domain/catalogEdit'
 import type { Catalog, RoofModule } from '../domain/types'
+import { plainCopy } from '../domain/plainCopy'
 import PartsEditor from './PartsEditor.vue'
 import './editor.css'
 
@@ -88,7 +89,7 @@ const emit = defineEmits<{ save: [module: RoofModule]; cancel: [] }>()
 const { $gettext } = useGettext()
 
 const uid = `zk-rm-${useId()}`
-const draft = reactive<RoofModule>(JSON.parse(JSON.stringify(props.module)))
+const draft = reactive<RoofModule>(plainCopy(props.module))
 const tried = ref(false)
 
 const sections = computed(() => [
@@ -125,7 +126,7 @@ function save() {
   tried.value = true
   const labelsOk = [...draft.roofs, ...draft.setups].every((e) => e.label.trim() !== '')
   if (!draft.name.trim() || !labelsOk) return
-  const plain = JSON.parse(JSON.stringify(draft)) as RoofModule
+  const plain = plainCopy<RoofModule>(draft)
   emit('save', {
     ...plain,
     name: plain.name.trim(),

@@ -15,7 +15,7 @@
           class="zk-category-name"
           :label="$gettext('Kategorie')"
           :model-value="c.name"
-          :disabled="c.id === 'wand'"
+          :disabled="c.id === WALL_CATEGORY"
           @change="(v: string) => rename(c, v)"
         />
         <span class="zk-hint">{{
@@ -25,7 +25,7 @@
         }}</span>
         <oc-button
           size="small"
-          :disabled="c.id === 'wand' || countOf(c.id) > 0"
+          :disabled="c.id === WALL_CATEGORY || countOf(c.id) > 0"
           :aria-label="$gettext('Kategorie %{name} löschen', { name: c.name })"
           @click="emit('remove', c.id)"
         >
@@ -51,7 +51,7 @@
 import { ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import { uniqueId } from '../domain/catalogEdit'
-import type { Article, CategoryDef } from '../domain/types'
+import { WALL_CATEGORY, type Article, type CategoryDef } from '../domain/types'
 
 /** Kategorien anlegen, umbenennen und (leere) löschen. */
 const props = defineProps<{ categories: CategoryDef[]; articles: Article[] }>()

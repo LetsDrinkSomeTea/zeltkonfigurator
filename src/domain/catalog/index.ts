@@ -1,12 +1,13 @@
-import type {
-  Catalog,
-  CatalogData,
-  TentType,
-  TentTypeData,
-  WallOption,
-  WallOptionId
+import {
+  WALL_CATEGORY,
+  type Catalog,
+  type CatalogData,
+  type TentType,
+  type TentTypeData,
+  type WallOption,
+  type WallOptionId
 } from '../types'
-import { defaultArticles, defaultCategories, wallArticles } from './articles'
+import { defaultArticles, defaultCategories, wallArticles, wallCategory } from './articles'
 import { defaultModules } from './modules'
 import { defaultTentTypes } from './tentTypes'
 import { erdstreifen, hoheWand, keineWand, normaleWand, nurStreifen } from './walls'
@@ -68,9 +69,9 @@ export function resolveCatalog(data: CatalogData): Catalog & { problems: string[
       ...(t.defaults && { defaults: t.defaults })
     })
   }
-  const categories = data.categories.some((c) => c.id === 'wand')
+  const categories = data.categories.some((c) => c.id === WALL_CATEGORY)
     ? data.categories
-    : [...data.categories, { id: 'wand', name: 'Seitenwand' }]
+    : [...data.categories, wallCategory]
   return {
     categories,
     articles: [...data.articles.filter((a) => !a.wall), ...wallArticles],
