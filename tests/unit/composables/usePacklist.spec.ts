@@ -1,6 +1,6 @@
 import { createApp, defineComponent, effectScope, h } from 'vue'
 import { usePacklist, PACKLIST_SAVE_DELAY_MS } from '../../../src/composables/usePacklist'
-import { provideStore, resetStoreForTests, useStore } from '../../../src/composables/useStore'
+import { provideStore, useStore } from '../../../src/composables/useStore'
 import { ConflictError, NotFoundError } from '../../../src/storage/DataStore'
 import { MemoryDataStore } from '../../../src/storage/MemoryDataStore'
 import { fakeCatalog, makeList, withStore } from './fixtures'
@@ -299,8 +299,6 @@ describe('usePacklist: changes by others', () => {
 })
 
 describe('useStore', () => {
-  afterEach(() => resetStoreForTests())
-
   it('injects the provided store', () => {
     const store = new MemoryDataStore()
     let injected: unknown

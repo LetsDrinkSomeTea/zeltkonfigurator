@@ -1,15 +1,7 @@
 import { UnknownConfigError } from './allocation'
 import { recalculate } from './packlist'
 import { plainCopy } from './plainCopy'
-import type {
-  Catalog,
-  ExtraItem,
-  Finish,
-  Part,
-  PacklistFile,
-  Stock,
-  TentConfig
-} from './types'
+import type { Catalog, ExtraItem, Finish, Part, PacklistFile, Stock, TentConfig } from './types'
 
 /**
  * Kleine, wiederholbare Änderungen an einer Packliste (siehe docs/architektur.md 6.2).
