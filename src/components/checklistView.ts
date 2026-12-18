@@ -1,4 +1,4 @@
-import { roofNames } from '../domain/view/roofNames'
+import { roofNames } from '../domain/roof'
 import { hasFinishLayer } from '../domain/walls'
 import type {
   Catalog,

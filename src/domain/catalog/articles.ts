@@ -1,4 +1,4 @@
-import type { Article, CategoryDef, Finish, WallRole } from '../types'
+import { WALL_CATEGORY, type Article, type CategoryDef, type Finish, type WallRole } from '../types'
 
 const FINISH_NAME: Record<Finish, string> = {
   blanko: 'Blanko',
@@ -22,7 +22,7 @@ function wandArtikel(
   return {
     id: `${role}-${SPAN_NAME[span]}${idFinish}`,
     name: `${baseName} ${SPAN_NAME[span]}${nameFinish} (${WIDTH[span]} × ${height} cm)`,
-    category: 'wand',
+    category: WALL_CATEGORY,
     wall: { role, span, finish }
   }
 }
@@ -47,7 +47,7 @@ const wand: Article[] = [
   {
     id: 'erdstreifen-kohte',
     name: 'Erdstreifen Kohte (Kohten-Seitenwand, 45 cm)',
-    category: 'wand',
+    category: WALL_CATEGORY,
     wall: { role: 'erdstreifen', span: 1, finish: 'blanko' }
   }
 ]
@@ -105,10 +105,13 @@ export const defaultArticles: Article[] = [
   { id: 'bodenplane-eckig', name: 'Bodenplane eckig (Yellowstone)', category: 'boden' }
 ]
 
-/** Mitgelieferte Kategorien; „wand“ ist fest (Wandberechnung). */
+/** Kategorie des Wandmaterials; fest, die Wandberechnung hängt daran. */
+export const wallCategory: CategoryDef = { id: WALL_CATEGORY, name: 'Seitenwand' }
+
+/** Mitgelieferte Kategorien */
 export const defaultCategories: CategoryDef[] = [
   { id: 'dach', name: 'Dächer und Planen' },
-  { id: 'wand', name: 'Seitenwand' },
+  wallCategory,
   { id: 'stange', name: 'Stangen und Gestänge' },
   { id: 'abspannung', name: 'Heringe und Abspannung' },
   { id: 'kleinteil', name: 'Kleinteile' },

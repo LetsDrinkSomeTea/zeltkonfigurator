@@ -1,4 +1,4 @@
-import { applyOp } from '../../../src/composables/packlistOps'
+import { applyOp } from '../../../src/domain/packlistOps'
 import { catalog } from '../../../src/domain/catalog'
 import { createPacklist, createTentConfig } from '../../../src/domain/packlist'
 

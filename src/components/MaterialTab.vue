@@ -37,7 +37,7 @@
       @cancel="adding = false"
     />
 
-    <p v-if="noMatches" class="zk-hint" role="status">{{ $gettext('keine Treffer') }}</p>
+    <p v-if="noMatches" class="zk-stock-hint" role="status">{{ $gettext('keine Treffer') }}</p>
 
     <section
       v-for="group in groups"
@@ -47,10 +47,10 @@
     >
       <h2 :id="`zk-group-${group.category}`" class="ext:text-lg ext:font-bold ext:mb-2">
         {{ group.title }}
-        <span class="zk-count">({{ group.articles.length }})</span>
+        <span class="zk-stock-hint">({{ group.articles.length }})</span>
       </h2>
-      <ul class="zk-list">
-        <li v-for="article in group.articles" :key="article.id" class="zk-row">
+      <ul class="zk-stock-list">
+        <li v-for="article in group.articles" :key="article.id" class="zk-stock-row">
           <ArticleForm
             v-if="editing === article.id"
             class="zk-grow"
@@ -60,7 +60,7 @@
             @save="(a) => onEdit(article.id, a)"
             @cancel="editing = null"
           />
-          <div v-else class="zk-name">
+          <div v-else class="zk-stock-name">
             <span>{{ article.name }}</span>
             <span v-if="canWrite && !article.wall" class="zk-article-actions">
               <oc-button
@@ -81,119 +81,29 @@
               </oc-button>
             </span>
           </div>
-          <template v-if="canWrite && editing !== article.id">
-            <div class="zk-qty">
-              <oc-button
-                size="large"
-                :aria-label="$gettext('%{name}: eins weniger', { name: article.name })"
-                :disabled="quantityOf(article.id) <= 0"
-                @click="setQuantity(article.id, quantityOf(article.id) - 1)"
-              >
-                <oc-icon name="subtract" />
-              </oc-button>
-              <oc-text-input
-                :id="`zk-qty-${article.id}`"
-                class="zk-qty-input"
-                type="number"
-                min="0"
-                step="1"
-                inputmode="numeric"
-                :label="$gettext('%{name}: Stückzahl', { name: article.name })"
-                :model-value="String(quantityOf(article.id))"
-                @change="onQuantity(article.id, $event)"
-              >
-                <template #label>
-                  <label class="ext:sr-only" :for="`zk-qty-${article.id}`">{{
-                    $gettext('%{name}: Stückzahl', { name: article.name })
-                  }}</label>
-                </template>
-              </oc-text-input>
-              <oc-button
-                size="large"
-                :aria-label="$gettext('%{name}: eins mehr', { name: article.name })"
-                @click="setQuantity(article.id, quantityOf(article.id) + 1)"
-              >
-                <oc-icon name="add" />
-              </oc-button>
-            </div>
-            <oc-text-input
-              v-if="editingNote === article.id"
-              :id="`zk-note-${article.id}`"
-              class="zk-note"
-              :label="$gettext('%{name}: Notiz', { name: article.name })"
-              :default-value="$gettext('Notiz')"
-              :model-value="noteOf(article.id)"
-              @change="commitNote(article.id, $event)"
-              @keydown.enter.prevent="onNoteEnter(article.id, $event)"
-              @keydown.esc.stop="cancelNote(article.id)"
-              @focusout="onNoteFocusOut(article.id, $event)"
-            >
-              <template #label>
-                <label class="ext:sr-only" :for="`zk-note-${article.id}`">{{
-                  $gettext('%{name}: Notiz', { name: article.name })
-                }}</label>
-              </template>
-            </oc-text-input>
-            <button
-              v-else
-              :id="`zk-note-btn-${article.id}`"
-              type="button"
-              class="zk-note zk-note-button"
-              :class="{ 'zk-note-empty': noteOf(article.id) === '' }"
-              :aria-label="$gettext('%{name}: Notiz bearbeiten', { name: article.name })"
-              @click="startNote(article.id)"
-            >
-              {{ noteOf(article.id) || $gettext('Notiz hinzufügen') }}
-            </button>
-          </template>
+          <StockEntryEditor
+            v-if="canWrite && editing !== article.id"
+            :article-id="article.id"
+            :name="article.name"
+            :quantity="quantityOf(article.id)"
+            :note="noteOf(article.id)"
+            @quantity="(n) => setQuantity(article.id, n)"
+            @note="(note) => setNote(article.id, note)"
+          />
           <template v-else-if="editing !== article.id">
-            <span class="zk-qty-text">{{ quantityOf(article.id) }}</span>
-            <span class="zk-note-text">{{ noteOf(article.id) }}</span>
+            <span class="zk-stock-qty">{{ quantityOf(article.id) }}</span>
+            <span class="zk-stock-note">{{ noteOf(article.id) }}</span>
           </template>
         </li>
       </ul>
     </section>
 
-    <section v-if="unknown.length > 0" class="ext:mb-6" aria-labelledby="zk-group-unknown">
-      <h2 id="zk-group-unknown" class="ext:text-lg ext:font-bold ext:mb-2">
-        {{ $gettext('Unbekannte Artikel') }}
-        <span class="zk-count">({{ unknown.length }})</span>
-      </h2>
-      <p class="zk-hint ext:mb-2">
-        {{
-          $gettext(
-            'Diese Einträge stehen in der Datei der Materialliste, gehören aber zu keinem bekannten Material. Sie bleiben beim Speichern erhalten.'
-          )
-        }}
-      </p>
-      <ul class="zk-list">
-        <li v-for="item in unknown" :key="item.id" class="zk-row">
-          <div class="zk-name">
-            <code>{{ item.id }}</code>
-          </div>
-          <span class="zk-qty-text">{{ item.quantity }}</span>
-          <span class="zk-note-text">{{ item.note }}</span>
-          <oc-button
-            v-if="canWrite"
-            size="large"
-            class="zk-remove"
-            :class="{ 'zk-remove-confirm': confirmRemove === item.id }"
-            :aria-label="
-              confirmRemove === item.id
-                ? $gettext('%{id} wirklich entfernen?', { id: item.id })
-                : $gettext('%{id} entfernen', { id: item.id })
-            "
-            @click="onRemove(item.id)"
-            @blur="confirmRemove = null"
-            @keydown.esc="confirmRemove = null"
-          >
-            {{
-              confirmRemove === item.id ? $gettext('Wirklich entfernen?') : $gettext('Entfernen')
-            }}
-          </oc-button>
-        </li>
-      </ul>
-    </section>
+    <UnknownEntries
+      v-if="unknown.length > 0"
+      :entries="unknown"
+      :can-write="canWrite"
+      @remove="removeEntry"
+    />
 
     <CategoryManager
       v-if="canWrite"
@@ -222,7 +132,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import type { UseStock } from '../composables/useStock'
 import { articleUsage, uniqueId } from '../domain/catalogEdit'
@@ -230,6 +140,9 @@ import type { Article } from '../domain/types'
 import ArticleForm, { type ArticleInput } from './ArticleForm.vue'
 import CategoryManager from './CategoryManager.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
+import StockEntryEditor from './StockEntryEditor.vue'
+import UnknownEntries from './UnknownEntries.vue'
+import './stockList.css'
 
 /** Reiter „Material“ der Materialliste: Stückzahlen, Notizen, Material anlegen und bearbeiten. */
 const props = defineProps<{ st: UseStock }>()
@@ -293,8 +206,6 @@ function confirmDelete() {
 }
 
 const query = ref('')
-const confirmRemove = ref<string | null>(null)
-const editingNote = ref<string | null>(null)
 
 // Filter „Nur vorhandene“: pro Betrachter im Browser gemerkt, Vorgabe aus.
 const FILTER_KEY = 'zeltkonfigurator.inventory.onlyAvailable'
@@ -346,76 +257,9 @@ const noMatches = computed(
 
 const quantityOf = (id: string): number => entries.value[id]?.quantity ?? 0
 const noteOf = (id: string): string => entries.value[id]?.note ?? ''
-
-function onQuantity(id: string, value: string) {
-  setQuantity(id, value.trim() === '' ? NaN : Number(value))
-  // Ungültige Eingaben (leer, negativ, Dezimalzahl) im Feld auf den normalisierten Wert zurücksetzen.
-  const input = document.getElementById(`zk-qty-${id}`) as HTMLInputElement | null
-  if (input) {
-    input.value = String(quantityOf(id))
-  }
-}
-
-/** Öffnet das Notizfeld und setzt den Fokus hinein. */
-async function startNote(id: string) {
-  editingNote.value = id
-  await nextTick()
-  document.getElementById(`zk-note-${id}`)?.focus()
-}
-
-/** Speichert die Notiz und schließt das Feld; doppelte Auslöser (change, blur) sind wirkungslos. */
-function commitNote(id: string, value: string) {
-  if (editingNote.value !== id) {
-    return
-  }
-  editingNote.value = null
-  setNote(id, value)
-}
-
-function focusNoteButton(id: string) {
-  void nextTick(() => document.getElementById(`zk-note-btn-${id}`)?.focus())
-}
-
-function onNoteEnter(id: string, event: KeyboardEvent) {
-  commitNote(id, (event.target as HTMLInputElement).value)
-  focusNoteButton(id)
-}
-
-function cancelNote(id: string) {
-  if (editingNote.value === id) {
-    editingNote.value = null
-    focusNoteButton(id)
-  }
-}
-
-function onNoteFocusOut(id: string, event: FocusEvent) {
-  commitNote(id, (event.target as HTMLInputElement).value)
-}
-
-/** Zweistufiges Entfernen: erster Klick fragt nach, zweiter entfernt den Eintrag. */
-function onRemove(id: string) {
-  if (confirmRemove.value === id) {
-    confirmRemove.value = null
-    removeEntry(id)
-  } else {
-    confirmRemove.value = id
-  }
-}
 </script>
 
 <style scoped>
-.zk-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.zk-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--oc-role-outline-variant, #ccc);
-}
 .zk-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -425,74 +269,17 @@ function onRemove(id: string) {
 .zk-search {
   flex: 1 1 16rem;
 }
-.zk-note-button {
-  min-height: 44px;
-  padding: 0.25rem 0.5rem;
-  text-align: left;
-  background: none;
-  border: 1px dashed var(--oc-role-outline, #888);
-  border-radius: 0.25rem;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.zk-note-empty {
-  color: var(--oc-role-on-surface-variant, inherit);
-}
-.zk-remove-confirm {
-  background-color: var(--oc-role-error, #b3261e);
-  color: var(--oc-role-on-error, #fff);
-}
-.zk-name {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
+.zk-search :deep(input) {
+  width: 100%;
+  box-sizing: border-box;
 }
 .zk-article-actions {
   display: inline-flex;
   gap: 0.25rem;
 }
-.zk-qty {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.zk-hint,
-.zk-count {
-  color: var(--oc-role-on-surface-variant, inherit);
-}
-.zk-qty-input {
-  width: 5rem;
-}
-.zk-qty-input :deep(input),
-.zk-note :deep(input),
-.zk-search :deep(input) {
-  width: 100%;
-  box-sizing: border-box;
-}
-.zk-qty-input :deep(input) {
-  text-align: center;
-}
-.zk-qty-text {
-  font-weight: bold;
-}
 @media (min-width: 640px) {
-  .zk-row {
-    flex-direction: row;
-    align-items: center;
-  }
-  .zk-name {
-    flex: 1 1 40%;
-  }
   .zk-grow {
     flex: 1 1 100%;
-  }
-  .zk-note,
-  .zk-note-text {
-    flex: 1 1 30%;
-  }
-  .zk-qty-text {
-    min-width: 5rem;
   }
 }
 </style>

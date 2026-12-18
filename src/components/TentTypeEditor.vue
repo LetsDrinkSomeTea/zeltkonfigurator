@@ -168,6 +168,7 @@ import type {
   TentTypeData,
   WallOptionId
 } from '../domain/types'
+import { plainCopy } from '../domain/plainCopy'
 import PartsEditor from './PartsEditor.vue'
 import './forms.css'
 import './editor.css'
@@ -183,7 +184,7 @@ const emit = defineEmits<{ save: [tentType: TentTypeData]; cancel: [] }>()
 const { $gettext } = useGettext()
 
 const uid = `zk-tt-${useId()}`
-const draft = reactive<TentTypeData>(JSON.parse(JSON.stringify(props.tentType)))
+const draft = reactive<TentTypeData>(plainCopy(props.tentType))
 const tried = ref(false)
 
 const modules = computed(() => props.catalog.modules)
@@ -249,6 +250,6 @@ function setDefault(patch: TentDefaults) {
 function save() {
   tried.value = true
   if (!draft.name.trim() || draft.wall.options.length === 0 || draft.modules.length === 0) return
-  emit('save', { ...JSON.parse(JSON.stringify(draft)), name: draft.name.trim() })
+  emit('save', { ...plainCopy(draft), name: draft.name.trim() })
 }
 </script>

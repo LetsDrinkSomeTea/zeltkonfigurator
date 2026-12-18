@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyFileOp } from '../../../src/composables/useStock'
+import { applyFileOp } from '../../../src/domain/stockOps'
 import { catalog, defaultCatalogData, resolveCatalog } from '../../../src/domain/catalog'
 import { parseCatalogData, parseStockFile } from '../../../src/domain/schema'
 import type { CatalogData, StockFile } from '../../../src/domain/types'
@@ -109,7 +109,7 @@ describe('Materialliste bearbeiten (applyFileOp)', () => {
 
 describe('roofNames', () => {
   it('nummeriert nur mehrfach vorkommende Dächer', async () => {
-    const { roofNames } = await import('../../../src/domain/view/roofNames')
+    const { roofNames } = await import('../../../src/domain/roof')
     expect(roofNames([{ name: 'Jurte' }])).toEqual([''])
     expect(roofNames([{ name: 'Jurte' }, { name: 'Jurte' }, { name: 'Jurte' }])).toEqual([
       'Jurte 1',

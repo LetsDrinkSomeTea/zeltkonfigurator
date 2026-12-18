@@ -82,6 +82,7 @@ import { useGettext } from 'vue3-gettext'
 import type { UseStock } from '../composables/useStock'
 import { moduleUsage, uniqueId } from '../domain/catalogEdit'
 import type { RoofModule } from '../domain/types'
+import { plainCopy } from '../domain/plainCopy'
 import ConfirmDialog from './ConfirmDialog.vue'
 import RoofModuleEditor from './RoofModuleEditor.vue'
 import './editor.css'
@@ -118,7 +119,7 @@ function startCopy(m: RoofModule) {
   editing.value = {
     isNew: true,
     data: {
-      ...JSON.parse(JSON.stringify(m)),
+      ...plainCopy(m),
       id: '',
       name: $gettext('%{name} (Kopie)', { name: m.name })
     }

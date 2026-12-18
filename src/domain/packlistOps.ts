@@ -1,14 +1,7 @@
-import { UnknownConfigError } from '../domain/allocation'
-import { recalculate } from '../domain/packlist'
-import type {
-  Catalog,
-  ExtraItem,
-  Finish,
-  Part,
-  PacklistFile,
-  Stock,
-  TentConfig
-} from '../domain/types'
+import { UnknownConfigError } from './allocation'
+import { recalculate } from './packlist'
+import { plainCopy } from './plainCopy'
+import type { Catalog, ExtraItem, Finish, Part, PacklistFile, Stock, TentConfig } from './types'
 
 /**
  * Kleine, wiederholbare Änderungen an einer Packliste (siehe docs/architektur.md 6.2).
@@ -45,13 +38,9 @@ export function newId(): string {
   return `id-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
-}
-
 /** Wendet eine Operation an und liefert eine neue Packliste (die Eingabe bleibt unverändert). */
 export function applyOp(list: PacklistFile, op: PacklistOp, ctx: OpContext): PacklistFile {
-  const next = clone(list)
+  const next = plainCopy(list)
   // Kennt der Katalog ein Zelt der Liste nicht mehr (nach einem App-Update), bleibt das
   // festgeschriebene Material stehen, bis das betroffene Zelt entfernt oder neu gewählt ist.
   const recalc = () => {
@@ -79,7 +68,7 @@ export function applyOp(list: PacklistFile, op: PacklistOp, ctx: OpContext): Pac
       break
     case 'addTent':
       if (!next.tents.some((t) => t.id === op.tent.id)) {
-        next.tents.push(clone(op.tent))
+        next.tents.push(plainCopy(op.tent))
       }
       result = recalc()
       break
@@ -114,7 +103,7 @@ export function applyOp(list: PacklistFile, op: PacklistOp, ctx: OpContext): Pac
       if (index < 0 || next.tents.some((t) => t.id === op.newId)) {
         return list
       }
-      next.tents.splice(index + 1, 0, { ...clone(next.tents[index]), id: op.newId })
+      next.tents.splice(index + 1, 0, { ...plainCopy(next.tents[index]), id: op.newId })
       result = recalc()
       break
     }
@@ -157,12 +146,12 @@ export function applyOp(list: PacklistFile, op: PacklistOp, ctx: OpContext): Pac
       break
     }
     case 'setMaterials':
-      next.materials = clone(op.materials)
+      next.materials = plainCopy(op.materials)
       result = recalc()
       break
     case 'addExtra':
       if (!next.extraItems.some((e) => e.id === op.extra.id)) {
-        next.extraItems.push(clone(op.extra))
+        next.extraItems.push(plainCopy(op.extra))
       }
       result = next
       break

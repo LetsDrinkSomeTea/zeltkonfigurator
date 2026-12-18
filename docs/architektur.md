@@ -60,33 +60,39 @@ Leitlinien:
 ```
 src/
   index.ts                  App-Registrierung, Routen, Menüeintrag
-  domain/
+  domain/                   rein, ohne Vue und OpenCloud
     types.ts                alle Datentypen (Vertrag zwischen den Schichten)
     catalog/
-      articles.ts           Artikelliste
+      articles.ts           Material, Wandmaterial und Kategorien (Vorgabe)
+      modules.ts            Dach-Bausteine (Vorgabe)
+      tentTypes.ts          Zelttypen (Vorgabe)
       walls.ts              wiederverwendbare Wandoptionen (keine, normal, hoch, …)
-      tents/
-        kohte.ts  hochkohte.ts  jurte.ts  grossjurte.ts  gigajurte9.ts
-        gigajurte12.ts  theaterjurte.ts  dreierjurtenburg.ts  cafelounge.ts  sudan.ts  yellowstone.ts
-        index.ts            Liste aller Zelttypen
-    roof.ts                 Dachkonfiguration wählen (mit Ausweichen)
+      index.ts              Katalog auflösen (resolveCatalog)
+    roof.ts                 Dachkonfiguration wählen (mit Ausweichen), Namen der Dächer
     walls.ts                Wandsegmente decken (Rollen, Einzel/Doppel, Ausweichen)
     allocation.ts           alles zusammen gegen den Bestand
     packlist.ts             Packliste erzeugen, neu berechnen, Haken übernehmen
+    packlistOps.ts          Operationen auf einer Packliste (6.2)
+    stockOps.ts             Operationen auf der Materialliste: Bestand und Katalog (6.2)
+    catalogEdit.ts          Hilfen für den Katalog-Editor (Kennungen, Verwendung)
     schema.ts               Prüfung geladener Dateien
+    plainCopy.ts            tiefe Kopie als reine Daten
+    view/                   Anzeige-Ableitungen (Status, Abweichungstexte)
   storage/
     DataStore.ts            Schnittstelle + Fehlerklassen
     WebDavDataStore.ts      Umsetzung über den WebDAV-Client von web-pkg
     MemoryDataStore.ts      Umsetzung im Speicher für Tests und Entwicklung
+    createStore.ts          DataStore für OpenCloud; createDocument.ts: geöffnete Packliste
     location.ts             Space und Pfad der Bestandsdatei aus der App-Konfiguration
+    fileEvents.ts           Live-Updates (Server-Sent Events)
   composables/
-    useStore.ts  useStock.ts  usePacklist.ts
+    useSyncedFile.ts        Datei synchron halten: verzögert speichern, Konflikte, Nachladen
+    useStock.ts  usePacklist.ts  useStore.ts
   views/
     PacklistEditor.vue      /liste/<Space und Pfad der Datei>   (Reiter: Packliste · Zelte · Bedarf)
-    InventoryView.vue       /bestand
-  components/               AppLayout, StatusBanner, TentsTab, TentCard, FinishOrderEditor,
-                            DemandTab, ChecklistTab, ChecklistRow, ExtraItems, ConfirmDialog,
-                            PrintLayout …
+    InventoryView.vue       /bestand   (Reiter: Material · Zelttypen · Dächer)
+  components/               Reiter und Bausteine der Oberfläche; *View.ts: reine Ableitungen
+                            für die Anzeige (checklistView, tentCardView)
 tests/unit/                 spiegelt src/
 docs/zelttyp-anlegen.md     Anleitung (N-09)
 ```
@@ -331,10 +337,11 @@ Fehlerklassen: `NotConfiguredError`, `NotFoundError`, `ForbiddenError`, `Conflic
 ### 6.2 Gleichzeitiges Bearbeiten
 
 Jedes Schreiben schickt den zuletzt gelesenen ETag als `If-Match`. Lehnt der Server ab,
-wirft der Store `ConflictError`. `usePacklist` lädt neu, wendet die anstehende Änderung auf
-den frischen Stand an und speichert erneut (F-38). Änderungen werden dafür als kleine
-Operationen geführt (`setItemChecked`, `addTent`, `moveTentTo`, `removeExtra` …; siehe
-`packlistOps.ts`), nicht als ganzer Dateizustand. `moveTent` verschiebt um eine Stelle,
+wirft der Store `ConflictError`. `useSyncedFile` (genutzt von `usePacklist` und `useStock`)
+lädt neu, wendet die anstehenden Änderungen auf den frischen Stand an und speichert erneut
+(F-38). Änderungen werden dafür als kleine Operationen geführt (`setItemChecked`, `addTent`,
+`moveTentTo`, `removeExtra` …; siehe `domain/packlistOps.ts` und `domain/stockOps.ts`), nicht
+als ganzer Dateizustand. `moveTent` verschiebt um eine Stelle,
 `moveTentTo` auf einen Index (Ziehen). Beim Bestand entfernt `removeEntry` einen unbekannten
 Eintrag (F-07).
 Haken werden gebündelt gespeichert (ca. 1 s Verzögerung).

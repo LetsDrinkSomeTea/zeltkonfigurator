@@ -5,24 +5,16 @@ import { createStore } from '../storage/createStore'
 
 export const storeKey: InjectionKey<DataStore> = Symbol('zeltkonfigurator-store')
 
-let cached: DataStore | null = null
-
 export function provideStore(store: DataStore): void {
   provide(storeKey, store)
 }
 
-/** Liefert den bereitgestellten Store, sonst einmalig den echten (createStore). */
+/**
+ * Liefert den bereitgestellten Store (Tests, Vorschau), sonst den echten (createStore). Jede
+ * Ansicht bekommt ihren eigenen; muss in setup() aufgerufen werden.
+ */
 export function useStore(): DataStore {
-  const injected = inject(storeKey, null)
-  if (injected) {
-    return injected
-  }
-  cached ??= createStore()
-  return cached
-}
-
-export function resetStoreForTests(): void {
-  cached = null
+  return inject(storeKey, null) ?? createStore()
 }
 
 /** Liefert die gerade geöffnete Packlisten-Datei; wird in setup() aufgerufen. */

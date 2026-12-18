@@ -174,13 +174,13 @@ describe('InventoryView', () => {
       const wrapper = await mountView(store)
       expect(wrapper.findAll('h2')).toHaveLength(6)
       await wrapper.find('.zk-filter button[role="switch"]').trigger('click')
-      expect(wrapper.findAll('li.zk-row')).toHaveLength(1)
+      expect(wrapper.findAll('li.zk-stock-row')).toHaveLength(1)
       await wrapper.find('#zk-inventory-search').setValue('xyzxyz')
       expect(wrapper.text()).toContain('keine Treffer')
       wrapper.unmount()
       const again = await mountView(store)
       expect(again.find('.zk-filter button[role="switch"]').attributes('aria-checked')).toBe('true')
-      expect(again.findAll('li.zk-row')).toHaveLength(1)
+      expect(again.findAll('li.zk-stock-row')).toHaveLength(1)
     })
 
     it('shows no-match message when nothing is available', async () => {

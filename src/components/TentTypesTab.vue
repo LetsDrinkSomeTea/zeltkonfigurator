@@ -67,6 +67,7 @@ import { useGettext } from 'vue3-gettext'
 import type { UseStock } from '../composables/useStock'
 import { uniqueId } from '../domain/catalogEdit'
 import type { TentTypeData } from '../domain/types'
+import { plainCopy } from '../domain/plainCopy'
 import ConfirmDialog from './ConfirmDialog.vue'
 import TentTypeEditor from './TentTypeEditor.vue'
 import './editor.css'
@@ -116,7 +117,7 @@ function startCopy(t: TentTypeData) {
   editing.value = {
     isNew: true,
     data: {
-      ...JSON.parse(JSON.stringify(t)),
+      ...plainCopy(t),
       id: '',
       name: $gettext('%{name} (Kopie)', { name: t.name })
     }
