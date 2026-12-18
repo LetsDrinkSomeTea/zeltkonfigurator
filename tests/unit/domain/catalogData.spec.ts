@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyFileOp } from '../../../src/composables/useStock'
+import { applyFileOp } from '../../../src/domain/stockOps'
 import { catalog, defaultCatalogData, resolveCatalog } from '../../../src/domain/catalog'
 import { parseCatalogData, parseStockFile } from '../../../src/domain/schema'
 import type { CatalogData, StockFile } from '../../../src/domain/types'

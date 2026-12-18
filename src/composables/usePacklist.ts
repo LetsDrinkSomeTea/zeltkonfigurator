@@ -14,12 +14,13 @@ import {
   defaultTentOptions,
   fingerprint
 } from '../domain/packlist'
+import { applyOp, newId, type PacklistOp } from '../domain/packlistOps'
+import { toStock } from '../domain/stockOps'
 import type { Catalog, Finish, PacklistFile, Part, Stock, TentConfig } from '../domain/types'
-import { ConflictError, type PacklistDocument } from '../storage/DataStore'
-import { applyOp, newId, type PacklistOp } from './packlistOps'
-import { MAX_CONFLICT_RETRIES, toError, toStock } from './useStock'
+import type { PacklistDocument } from '../storage/DataStore'
 import { onVisible } from './onVisible'
 import { useStore } from './useStore'
+import { toError, useSyncedFile } from './useSyncedFile'
 
 export const PACKLIST_SAVE_DELAY_MS = 800
 
@@ -58,10 +59,6 @@ export interface UsePacklist {
   recalc(): void
 }
 
-function plain<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T
-}
-
 /**
  * Bearbeitet die Packliste in `doc`. Der Bestand kommt immer vom festen Ablageort (useStore).
  */
@@ -69,8 +66,6 @@ export function usePacklist(doc: PacklistDocument): UsePacklist {
   const store = useStore()
   const list = ref<PacklistFile | null>(null)
   const loading = ref(false)
-  const saving = ref(false)
-  const error = ref<Error | null>(null)
   const canWrite = ref(false)
   const stock = ref<Stock>({})
   const catalog = shallowRef<Catalog>(defaultCatalog)
@@ -83,24 +78,25 @@ export function usePacklist(doc: PacklistDocument): UsePacklist {
       list.value.fingerprint !== fingerprint(catalog.value, stock.value)
   )
 
-  let etag: string | null = null
-  let pending: PacklistOp[] = []
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let chain: Promise<void> = Promise.resolve()
+  const ctx = () => ({ catalog: catalog.value, stock: stock.value })
+  const emptyList = () => createPacklist(doc.name, catalog.value, stock.value)
+
+  const sync = useSyncedFile<PacklistFile, PacklistOp>({
+    read: () => list.value,
+    write: (data) => (list.value = data),
+    load: () => doc.load(),
+    save: (data, etag) => doc.save(data, etag),
+    apply: (data, op) => applyOp(data, op, ctx()),
+    empty: emptyList,
+    canWrite: () => canWrite.value,
+    delayMs: PACKLIST_SAVE_DELAY_MS
+  })
+  const { error, push } = sync
+
   let stockEtag: string | null = null
   const unwatch: (() => void)[] = []
 
-  const ctx = () => ({ catalog: catalog.value, stock: stock.value })
-
-  function clearTimer() {
-    if (timer !== undefined) {
-      clearTimeout(timer)
-      timer = undefined
-    }
-  }
-
   async function load() {
-    clearTimer()
     loading.value = true
     error.value = null
     try {
@@ -114,18 +110,18 @@ export function usePacklist(doc: PacklistDocument): UsePacklist {
       catalog.value = catalogOf(stockFile.data)
       stockLoaded.value = true
       stockEtag = stockFile.etag
-      etag = loaded.etag
-      pending = []
+      let etag = loaded.etag
       if (loaded.data) {
         list.value = loaded.data
       } else {
         // Leere Datei, frisch über „Neu“ angelegt: mit einer leeren Packliste füllen.
-        const created = createPacklist(doc.name, catalog.value, stock.value)
+        const created = emptyList()
         if (writable) {
           etag = await doc.save(created, etag)
         }
         list.value = created
       }
+      sync.reset(etag)
       watchChanges()
     } catch (e) {
       list.value = null
@@ -137,29 +133,12 @@ export function usePacklist(doc: PacklistDocument): UsePacklist {
 
   function watchChanges() {
     if (unwatch.length > 0) return
-    const listChanged = doc.watch?.((change) => {
-      if (change.etag === null || change.etag !== etag) void enqueue(refreshList)
-    })
+    const listChanged = doc.watch?.(sync.notify)
     const stockChanged = store.watchStock?.((change) => {
-      if (change.etag === null || change.etag !== stockEtag) void enqueue(refreshStock)
+      if (change.etag === null || change.etag !== stockEtag) void sync.enqueue(refreshStock)
     })
     unwatch.push(onVisible(() => void refresh()))
     for (const stop of [listChanged, stockChanged]) if (stop) unwatch.push(stop)
-  }
-
-  async function refreshList() {
-    try {
-      const fresh = await doc.load()
-      if (fresh.etag === etag || !fresh.data) return
-      let next = fresh.data
-      for (const op of pending) {
-        next = applyOp(next, op, ctx())
-      }
-      list.value = next
-      etag = fresh.etag
-    } catch (e) {
-      error.value = toError(e)
-    }
   }
 
   /** Neuer Bestand oder Katalog: Die Liste zeigt dann „Neu berechnen“ an (stale). */
@@ -175,72 +154,9 @@ export function usePacklist(doc: PacklistDocument): UsePacklist {
     }
   }
 
-  /** Läuft nach laufenden Speicherungen, damit kein halber Stand überschrieben wird. */
-  function enqueue(task: () => Promise<void>): Promise<void> {
-    const run = chain.then(task)
-    chain = run
-    return run
-  }
-
   async function refresh() {
-    await enqueue(refreshStock)
-    await enqueue(refreshList)
-  }
-
-  async function doSave() {
-    if (pending.length === 0 || !list.value) {
-      return
-    }
-    let ops = pending
-    pending = []
-    saving.value = true
-    try {
-      let snapshot = plain(list.value)
-      for (let attempt = 0; ; attempt++) {
-        try {
-          etag = await doc.save(snapshot, etag)
-          error.value = null
-          return
-        } catch (e) {
-          if (!(e instanceof ConflictError) || attempt >= MAX_CONFLICT_RETRIES) {
-            throw e
-          }
-          // F-38: neu laden, eigene Änderungen auf den frischen Stand anwenden, erneut speichern.
-          const fresh = await doc.load()
-          ops = [...ops, ...pending]
-          pending = []
-          let next = fresh.data ?? createPacklist(doc.name, catalog.value, stock.value)
-          for (const op of ops) {
-            next = applyOp(next, op, ctx())
-          }
-          etag = fresh.etag
-          list.value = next
-          snapshot = plain(next)
-        }
-      }
-    } catch (e) {
-      error.value = toError(e)
-      pending = [...ops, ...pending]
-    } finally {
-      saving.value = false
-    }
-  }
-
-  function flush(): Promise<void> {
-    clearTimer()
-    const run = chain.then(doSave)
-    chain = run
-    return run
-  }
-
-  function push(op: PacklistOp) {
-    if (!canWrite.value || !list.value) {
-      return
-    }
-    list.value = applyOp(list.value, op, ctx())
-    pending.push(op)
-    clearTimer()
-    timer = setTimeout(() => void flush(), PACKLIST_SAVE_DELAY_MS)
+    await sync.enqueue(refreshStock)
+    await sync.refresh()
   }
 
   function toggleItem(articleId: string) {
@@ -282,10 +198,6 @@ export function usePacklist(doc: PacklistDocument): UsePacklist {
   if (getCurrentScope()) {
     onScopeDispose(() => {
       for (const stop of unwatch.splice(0)) stop()
-      if (pending.length > 0) {
-        void flush()
-      }
-      clearTimer()
     })
   }
 
@@ -293,13 +205,13 @@ export function usePacklist(doc: PacklistDocument): UsePacklist {
     list,
     catalog,
     loading,
-    saving,
+    saving: sync.saving,
     error,
     canWrite,
     stale,
     load,
     refresh,
-    flush,
+    flush: sync.flush,
     setDate: (date) => push({ type: 'setDate', date }),
     setFinishOrder: (order) => push({ type: 'setFinishOrder', order }),
     addTent,
