@@ -169,13 +169,13 @@
 import { computed, ref } from 'vue'
 import { useGettext } from 'vue3-gettext'
 import type { UsePacklist } from '../composables/usePacklist'
-import { defaultTentRoofs, hasDefaultOptions } from '../domain/packlist'
+import { hasDefaultOptions } from '../domain/packlist'
 import type { Finish, TentConfig, TentRoof } from '../domain/types'
 import { describeDeviation } from '../domain/view/deviations'
-import { roofNames } from '../domain/roof'
 import { hasFinishLayer } from '../domain/walls'
 import ChoiceGroup from './ChoiceGroup.vue'
 import ConfirmDialog from './ConfirmDialog.vue'
+import { currentRoofs, missingForTents, roofRows as rowsOf, tentSummary } from './tentCardView'
 import './forms.css'
 
 /**
@@ -226,31 +226,23 @@ const type = computed(() =>
 const wall = computed(() => type.value?.walls.find((w) => w.id === tent.value.wallId))
 
 /** Je Dach-Baustein: gewähltes Dach und Aufbau samt Beschriftung. */
-const roofRows = computed(() => {
-  const t = type.value
-  if (!t) return []
-  const names = roofNames(t.modules)
-  const roofs =
-    tent.value.roofs.length === t.modules.length ? tent.value.roofs : defaultTentRoofs(t)
-  return t.modules.map((module, index) => {
-    const pick = roofs[index]
-    const prefix = names[index] ? `${names[index]}: ` : ''
-    return {
-      index,
-      module,
-      roof: module.roofs.find((r) => r.id === pick.roofId),
-      setup: module.setups.find((s) => s.id === pick.setupId),
-      roofLabel: prefix + $gettext('Dach'),
-      setupLabel: prefix + $gettext('Aufbau')
-    }
-  })
-})
+const roofRows = computed(() =>
+  type.value
+    ? rowsOf(tent.value, type.value).map((r) => {
+        const prefix = r.name ? `${r.name}: ` : ''
+        return {
+          ...r,
+          roofLabel: prefix + $gettext('Dach'),
+          setupLabel: prefix + $gettext('Aufbau')
+        }
+      })
+    : []
+)
 
 function setRoof(index: number, patch: Partial<TentRoof>) {
   const t = type.value
   if (!t) return
-  const current =
-    tent.value.roofs.length === t.modules.length ? tent.value.roofs : defaultTentRoofs(t)
+  const current = currentRoofs(tent.value, t)
   update({ roofs: current.map((r, i) => (i === index ? { ...r, ...patch } : r)) })
 }
 
@@ -273,26 +265,14 @@ const finishes = computed<{ id: Finish; label: string }[]>(() => [
   { id: 'gaze', label: $gettext('Gaze') }
 ])
 
-/** Die Konfiguration in einer Zeile, z. B. „Jurtendach · Hoch · Superbahn · Gaze“. */
-const summary = computed(() => {
-  const roofParts = roofRows.value.map((r) => {
-    const label = r.roof?.label ?? ''
-    // Nicht-Standard-Aufbau (z. B. „Gehängt“) mit nennen
-    return r.setup && r.setup.id !== r.module.setups[0].id ? `${label} (${r.setup.label})` : label
-  })
-  // Gleiche Dächer zusammenfassen: „3 × Jurtendach“
-  const counted = new Map<string, number>()
-  for (const p of roofParts) counted.set(p, (counted.get(p) ?? 0) + 1)
-  const roofText = [...counted].map(([p, n]) => (n > 1 ? `${n} × ${p}` : p))
-  const parts = [...roofText, wall.value?.label]
-  if (wall.value && wall.value.builds.length > 1) {
-    parts.push(build.value?.label)
-  }
-  if (showFinish.value) {
-    parts.push(finishes.value.find((f) => f.id === tent.value.finish)?.label)
-  }
-  return parts.filter(Boolean).join(' · ')
-})
+const summary = computed(() =>
+  tentSummary(
+    roofRows.value,
+    wall.value,
+    build.value,
+    showFinish.value ? finishes.value.find((f) => f.id === tent.value.finish)?.label : undefined
+  )
+)
 
 const lines = computed(() =>
   (props.pl.list.value?.deviations ?? [])
@@ -300,15 +280,7 @@ const lines = computed(() =>
     .map((d) => describeDeviation(d, $gettext))
 )
 
-/** Fehlende Artikel dieser Zelte, z. B. „4 × T-Profil fehlen“. */
-const missingItems = computed(() =>
-  (props.pl.list.value?.items ?? [])
-    .map((item) => ({
-      name: item.name,
-      n: ids.value.reduce((sum, id) => sum + (item.missingPerTent[id] ?? 0), 0)
-    }))
-    .filter((m) => m.n > 0)
-)
+const missingItems = computed(() => missingForTents(props.pl.list.value?.items ?? [], ids.value))
 const missingTotal = computed(() => missingItems.value.reduce((sum, m) => sum + m.n, 0))
 const missingLines = computed(() =>
   missingItems.value.map((m) =>
